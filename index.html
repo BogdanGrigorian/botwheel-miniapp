@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="default">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Botwheel Vault</title>
+  <link rel="stylesheet" href="style.css?v=14" />
+  <script>
+    try {
+      var botwheelTheme = localStorage.getItem("botwheel-theme") || "default";
+      document.documentElement.setAttribute("data-theme", botwheelTheme);
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true">
+    <div class="backdrop-glow"></div>
+    <div class="backdrop-grid"></div>
+    <div class="backdrop-mountains"></div>
+  </div>
+
+  <main class="app">
+    <!-- Lock screen -->
+    <section id="lock-screen" class="card">
+      <div class="theme-switcher" role="group" aria-label="Theme switcher">
+        <button type="button" class="theme-btn" data-theme-value="default" aria-label="Default theme">
+          <span class="theme-preview preview-default"></span>
+        </button>
+        <button type="button" class="theme-btn" data-theme-value="prey" aria-label="Prey theme">
+          <span class="theme-preview preview-prey"></span>
+        </button>
+        <button type="button" class="theme-btn" data-theme-value="retro" aria-label="Retro theme">
+          <span class="theme-preview preview-retro"></span>
+        </button>
+      </div>
+
+      <span class="badge">Telegram Mini App</span>
+      <h1 class="title">Botwheel Vault</h1>
+      <p class="subtitle">Unlock the vault with your encryption key.</p>
+
+      <div class="rule" aria-hidden="true"><span class="rule-diamond">◆</span></div>
+
+      <form id="lock-form" class="lock-form" autocomplete="on">
+        <input
+          type="text"
+          id="username"
+          name="username"
+          class="username-hidden"
+          autocomplete="username"
+          aria-hidden="true"
+          tabindex="-1"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+
+        <label class="field">
+          <span class="field-label">Password</span>
+          <input
+            type="password"
+            id="password"
+            class="input"
+            placeholder="Encryption key"
+            autocomplete="current-password"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+          <div id="strength" class="strength" hidden>
+            <div class="strength-track"><div id="strength-fill" class="strength-fill"></div></div>
+            <span id="strength-label" class="strength-label"></span>
+          </div>
+        </label>
+
+        <button id="load-btn" class="button" type="submit">Get into Mainframe</button>
+      </form>
+
+      <div id="cache-bar" class="cache-bar" hidden>
+        <span id="cache-text" class="cache-text"></span>
+        <button id="cache-refresh" class="mini-btn" type="button" hidden>Refresh</button>
+      </div>
+
+      <div id="paste-field" class="field">
+        <span class="field-label">Database string</span>
+        <textarea
+          id="paste-area"
+          class="textarea"
+          rows="2"
+          placeholder="VLT3:..."
+          spellcheck="false"
+        ></textarea>
+      </div>
+
+      <div id="result" class="result" hidden></div>
+
+      <div id="app-version" class="app-version" hidden></div>
+    </section>
+
+    <!-- Main screen (search) -->
+    <section id="main-screen" class="main-screen" hidden>
+      <header class="main-header">
+        <div class="main-title">
+          <span class="badge">Botwheel Vault</span>
+          <span id="vault-meta" class="vault-meta"></span>
+        </div>
+        <button id="add-btn" class="icon-btn" type="button" title="Add record">+</button>
+      </header>
+
+      <div class="search-wrap">
+        <input
+          id="search-input"
+          class="search-input"
+          type="search"
+          placeholder="Search resources & tags"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+        <button id="clear-btn" class="clear-btn" type="button" hidden aria-label="Clear search">×</button>
+      </div>
+
+      <div id="letter-strip-wrap" class="letter-strip-wrap" hidden>
+        <div id="letter-strip" class="letter-strip"></div>
+      </div>
+
+      <div id="filter-bar" class="filter-bar" hidden>
+        <span id="filter-label" class="filter-label"></span>
+        <button id="reset-btn" class="reset-btn" type="button">Reset filter</button>
+      </div>
+
+      <div class="list-wrap">
+        <ul id="results" class="results"></ul>
+      </div>
+    </section>
+
+    <!-- Record details -->
+    <section id="details-screen" class="details-screen" hidden>
+      <header class="details-header">
+        <button id="details-back" class="icon-btn" type="button" aria-label="Back">←</button>
+        <span id="details-title" class="details-title">Record details</span>
+        <span class="details-spacer" aria-hidden="true"></span>
+        <span id="details-status" class="details-status" hidden></span>
+        <button id="details-delete" class="mini-btn danger" type="button" hidden>Delete</button>
+        <button id="details-edit" class="mini-btn" type="button">Edit</button>
+      </header>
+
+      <div id="details-body" class="details-body">
+        <div class="detail-field">
+          <span class="field-label">Title</span>
+          <span id="details-name" class="detail-value detail-name"></span>
+        </div>
+
+        <div class="detail-field">
+          <span class="field-label">Login</span>
+          <span id="details-login" class="detail-value detail-secret" title="Tap to copy"></span>
+        </div>
+
+        <div class="detail-field">
+          <span class="field-label">Email</span>
+          <span id="details-email" class="detail-value detail-secret" title="Tap to copy"></span>
+        </div>
+
+        <div class="detail-field">
+          <span class="field-label">Password</span>
+          <div class="secret-row">
+            <span id="details-password" class="detail-value detail-password detail-secret" title="Tap to copy"></span>
+            <button id="reveal-password" class="mini-btn" type="button">Show</button>
+          </div>
+        </div>
+
+        <div class="detail-field">
+          <span class="field-label">URL</span>
+          <a id="details-url" class="detail-value detail-link" target="_blank" rel="noopener"></a>
+        </div>
+
+        <div class="detail-field">
+          <span class="field-label">Notes</span>
+          <span id="details-notes" class="detail-value detail-notes"></span>
+        </div>
+      </div>
+
+      <form id="edit-form" class="details-body edit-form" hidden>
+        <label class="detail-field">
+          <span class="field-label">Title *</span>
+          <input id="edit-name" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+
+        <label class="detail-field">
+          <span class="field-label">Login</span>
+          <input id="edit-login" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+
+        <label class="detail-field">
+          <span class="field-label">Email</span>
+          <input id="edit-email" class="input" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+
+        <label class="detail-field">
+          <span class="field-label">Password *</span>
+          <div class="secret-row">
+            <input id="edit-password" class="input" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" />
+            <button id="edit-reveal" class="mini-btn" type="button">Show</button>
+          </div>
+        </label>
+
+        <label class="detail-field">
+          <span class="field-label">URL</span>
+          <input id="edit-url" class="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+
+        <label class="detail-field">
+          <span class="field-label">Notes</span>
+          <textarea id="edit-notes" class="input edit-textarea" rows="3" spellcheck="false"></textarea>
+        </label>
+
+        <div id="edit-error" class="result error" hidden></div>
+
+        <div class="edit-actions">
+          <button id="edit-cancel" class="button button-secondary" type="button">Cancel</button>
+          <button id="edit-save" class="button" type="submit">Save</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Vault updated: hand the new version back to the bot -->
+    <section id="save-screen" class="details-screen" hidden>
+      <header class="details-header">
+        <button id="save-back" class="icon-btn" type="button" aria-label="Back">←</button>
+        <span class="details-title">Vault updated</span>
+      </header>
+
+      <div class="details-body">
+        <p id="save-hint" class="save-hint">Your change is stored in this browser. To save it on the bot, send the update below — it has already been copied to your clipboard.</p>
+
+        <label class="detail-field">
+          <span class="field-label">Update payload</span>
+          <textarea id="save-command" class="textarea save-command" rows="4" readonly spellcheck="false"></textarea>
+        </label>
+
+        <button id="save-send" class="button" type="button" hidden>Send to bot</button>
+        <button id="save-copy" class="button" type="button">Copy command</button>
+
+        <p class="save-note">The bot only stores the encrypted records — your password never leaves this device.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="crypto-core.js?v=13"></script>
+  <script src="app.js?v=16"></script>
+</body>
+</html>

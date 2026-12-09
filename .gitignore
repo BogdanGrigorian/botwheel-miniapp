@@ -1,0 +1,7 @@
+# --- Editor/workspace settings (personal) ---
+.vscode/
+
+# --- OS junk ---
+.DS_Store
+Thumbs.db
+*.log
