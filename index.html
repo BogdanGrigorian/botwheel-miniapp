@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Botwheel Vault</title>
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="style.css?v=20" />
 </head>
 <body>
   <div class="backdrop" aria-hidden="true">
@@ -254,8 +254,10 @@
             <button id="events-cache-refresh" class="mini-btn" type="button" hidden>Refresh</button>
           </div>
 
+          <button id="events-paste-load" class="button" type="button">Load events</button>
+
           <div class="field events-paste">
-            <span class="field-label">Events file</span>
+            <span class="field-label">Events string</span>
             <textarea
               id="events-paste"
               class="textarea"
@@ -265,11 +267,7 @@
             ></textarea>
           </div>
 
-          <button id="events-paste-load" class="button" type="button">Load events</button>
-
           <div id="events-error" class="result error" hidden></div>
-
-          <p class="save-note">The events tracker keeps its own database, separate from your passwords.</p>
         </section>
       </div>
 
@@ -423,6 +421,6 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="crypto-core.js?v=13"></script>
   <script src="events.js?v=1"></script>
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

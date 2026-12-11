@@ -1247,6 +1247,7 @@ const eventsState = {
   events: [],      // [{ i, t, d, r, n }]
   blob: "",        // the EVT1 file this screen is working with
   revision: "",    // its content revision
+  cache: null,     // verified cached file { blob, revision, events } (not opened yet)
   query: "",
   selected: null,
   editing: false,
@@ -1832,6 +1833,7 @@ async function pushEventChange() {
   const rev = window.EventsCore.checksumOf(blob);
   eventsState.blob = blob;
   eventsState.revision = rev;
+  eventsState.cache = { blob: blob, revision: rev, events: eventsState.events.slice() };
   window.EventsCore.markCurrent(rev);
   window.EventsCore.writeCache(blob, rev);
   renderEvents();
@@ -1839,11 +1841,19 @@ async function pushEventChange() {
   updateArrows();
 }
 
+/** One button, like the Vault lock screen: a pasted string wins, otherwise the
+    cached file is opened. */
+function updateEventsLoadButton() {
+  const pasted = !!eventsPaste.value.trim();
+  eventsPasteLoad.textContent = !pasted && eventsState.cache ? "Open events" : "Load events";
+}
+
 function renderEventsCacheBar() {
   const cached = window.EventsCore.readCache();
   const status = window.EventsCore.cacheStatus(cached);
 
   eventsCacheRefresh.hidden = !canSendData();
+  updateEventsLoadButton();
 
   if (status === "none") {
     eventsCacheBar.hidden = true;
@@ -1877,6 +1887,7 @@ async function loadEventsText(text) {
   eventsState.events = parsed.events;
   eventsState.revision = parsed.revision;
   eventsState.blob = raw;
+  eventsState.cache = { blob: raw, revision: parsed.revision, events: parsed.events };
   window.EventsCore.writeCache(raw, parsed.revision);
 
   eventsState.query = "";
@@ -1894,23 +1905,58 @@ function initEvents() {
   window.EventsCore.readUrlStamp();
 
   const cached = window.EventsCore.readCache();
-  if (cached) {
-    window.EventsCore.parseContainer(cached.blob).then((parsed) => {
-      eventsState.events = parsed.events;
-      eventsState.revision = parsed.revision;
-      eventsState.blob = cached.blob;
-      renderEventsCacheBar();
-      if (!eventsScreen.hidden && eventsListStage.hidden) showEventsStage("list");
-      else updateArrows();
-    }).catch(() => {
-      eventsState.blob = "";
-      renderEventsCacheBar();
-      if (!eventsScreen.hidden) showEventsStage("load");
-      else updateArrows();
-    });
-  } else {
+  if (!cached) {
     renderEventsCacheBar();
     updateArrows();
+    return;
+  }
+
+  // Verify the cached copy, but do NOT open it — the load card stays visible
+  // (with the cache status and an Open button), exactly like the Vault lock
+  // screen needs a password + tap before it shows records.
+  window.EventsCore.parseContainer(cached.blob).then((parsed) => {
+    if (!eventsState.blob) {
+      eventsState.cache = {
+        blob: cached.blob,
+        revision: parsed.revision,
+        events: parsed.events,
+      };
+    }
+    renderEventsCacheBar();
+    updateArrows();
+  }).catch(() => {
+    eventsState.cache = null;
+    renderEventsCacheBar();
+    updateArrows();
+  });
+}
+
+/** Enter the verified cached events file (the single button with an empty
+    Events string). */
+async function openCachedEvents() {
+  const cached = eventsState.cache;
+  if (!cached) {
+    showEventsError("No cached events file \u2014 paste one below.");
+    return;
+  }
+  eventsPasteLoad.disabled = true;
+  try {
+    const parsed = await window.EventsCore.parseContainer(cached.blob);
+    eventsState.events = parsed.events;
+    eventsState.revision = parsed.revision;
+    eventsState.blob = cached.blob;
+    eventsState.query = "";
+    eventsSearch.value = "";
+    eventsClear.hidden = true;
+    showEventsError("");
+    showEventsStage("list");
+    renderEventsCacheBar();
+  } catch (err) {
+    eventsState.cache = null;
+    showEventsError(err && err.message ? err.message : String(err));
+    renderEventsCacheBar();
+  } finally {
+    eventsPasteLoad.disabled = false;
   }
 }
 
@@ -1997,10 +2043,16 @@ eventsClear.addEventListener("click", () => {
   eventsSearch.focus();
 });
 
+eventsPaste.addEventListener("input", updateEventsLoadButton);
+
 eventsPasteLoad.addEventListener("click", async () => {
   const text = eventsPaste.value.trim();
   if (!text) {
-    showEventsError("Paste the events file first.");
+    if (eventsState.cache) {
+      await openCachedEvents();
+      return;
+    }
+    showEventsError("Paste the events string first.");
     return;
   }
   eventsPasteLoad.disabled = true;

@@ -1361,6 +1361,11 @@ body {
   margin-bottom: 0;
 }
 
+/* The single Load/Open button sits directly above the paste field. */
+.events-card .button + .field {
+  margin-top: 12px;
+}
+
 /* Same vertical rhythm as the lock card: field → button → one small caption. */
 .events-card .save-note {
   margin-top: 12px;
