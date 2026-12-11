@@ -1,16 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="default">
+<html lang="en" data-theme="retro">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Botwheel Vault</title>
-  <link rel="stylesheet" href="style.css?v=14" />
-  <script>
-    try {
-      var botwheelTheme = localStorage.getItem("botwheel-theme") || "default";
-      document.documentElement.setAttribute("data-theme", botwheelTheme);
-    } catch (e) {}
-  </script>
+  <link rel="stylesheet" href="style.css?v=17" />
 </head>
 <body>
   <div class="backdrop" aria-hidden="true">
@@ -22,6 +16,8 @@
   <main class="app">
     <!-- Lock screen -->
     <section id="lock-screen" class="card">
+      <div id="app-version" class="app-version" hidden></div>
+
       <div class="theme-switcher" role="group" aria-label="Theme switcher">
         <button type="button" class="theme-btn" data-theme-value="default" aria-label="Default theme">
           <span class="theme-preview preview-default"></span>
@@ -34,8 +30,8 @@
         </button>
       </div>
 
-      <span class="badge">Telegram Mini App</span>
-      <h1 class="title">Botwheel Vault</h1>
+      <span class="badge">Botwheel Mini App</span>
+      <h1 class="title">Vault</h1>
       <p class="subtitle">Unlock the vault with your encryption key.</p>
 
       <div class="rule" aria-hidden="true"><span class="rule-diamond">◆</span></div>
@@ -90,8 +86,6 @@
       </div>
 
       <div id="result" class="result" hidden></div>
-
-      <div id="app-version" class="app-version" hidden></div>
     </section>
 
     <!-- Main screen (search) -->
@@ -220,11 +214,11 @@
       </form>
     </section>
 
-    <!-- Vault updated: hand the new version back to the bot -->
+    <!-- Vault / events updated: hand the new version back to the bot -->
     <section id="save-screen" class="details-screen" hidden>
       <header class="details-header">
         <button id="save-back" class="icon-btn" type="button" aria-label="Back">←</button>
-        <span class="details-title">Vault updated</span>
+        <span id="save-title" class="details-title">Vault updated</span>
       </header>
 
       <div class="details-body">
@@ -238,14 +232,197 @@
         <button id="save-send" class="button" type="button" hidden>Send to bot</button>
         <button id="save-copy" class="button" type="button">Copy command</button>
 
-        <p class="save-note">The bot only stores the encrypted records — your password never leaves this device.</p>
+        <p id="save-note" class="save-note">The bot only stores the encrypted records — your password never leaves this device.</p>
       </div>
     </section>
+
+    <!-- Events: a separate, unencrypted database (EVT1) -->
+    <section id="events-screen" class="events-screen" hidden>
+      <!-- Stage 1: load the events file (same card style as the lock screen) -->
+      <div id="events-load-stage" class="events-load-stage">
+        <section class="card events-card">
+          <div class="app-version" hidden></div>
+
+          <span class="badge">Botwheel Mini App</span>
+          <h1 class="title">Events</h1>
+          <p class="subtitle">Load the events file to see birthdays and repeating dates.</p>
+
+          <div class="rule" aria-hidden="true"><span class="rule-diamond">◆</span></div>
+
+          <div id="events-cache-bar" class="cache-bar" hidden>
+            <span id="events-cache-text" class="cache-text"></span>
+            <button id="events-cache-refresh" class="mini-btn" type="button" hidden>Refresh</button>
+          </div>
+
+          <div class="field events-paste">
+            <span class="field-label">Events file</span>
+            <textarea
+              id="events-paste"
+              class="textarea"
+              rows="2"
+              placeholder="EVT1:..."
+              spellcheck="false"
+            ></textarea>
+          </div>
+
+          <button id="events-paste-load" class="button" type="button">Load events</button>
+
+          <div id="events-error" class="result error" hidden></div>
+
+          <p class="save-note">The events tracker keeps its own database, separate from your passwords.</p>
+        </section>
+      </div>
+
+      <!-- Stage 2: loaded events -->
+      <div id="events-list-stage" class="events-list-stage" hidden>
+        <header class="main-header">
+          <div class="main-title">
+            <span class="badge">Events</span>
+            <span id="events-meta" class="vault-meta"></span>
+          </div>
+          <div class="header-actions">
+            <button id="events-add" class="icon-btn" type="button" title="Add event">+</button>
+          </div>
+        </header>
+
+        <div class="search-wrap">
+          <input
+            id="events-search"
+            class="search-input"
+            type="search"
+            placeholder="Search events"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+          <button id="events-clear" class="clear-btn" type="button" hidden aria-label="Clear search">×</button>
+        </div>
+
+        <div class="list-wrap">
+          <ul id="events-list" class="results"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Event details / editor -->
+    <section id="event-screen" class="details-screen event-screen" hidden>
+      <header class="details-header">
+        <button id="event-back" class="icon-btn" type="button" aria-label="Back">←</button>
+        <span id="event-title" class="details-title">Event</span>
+        <span class="details-spacer" aria-hidden="true"></span>
+        <button id="event-delete" class="mini-btn danger" type="button" hidden>Delete</button>
+        <button id="event-edit" class="mini-btn" type="button">Edit</button>
+      </header>
+
+      <div id="event-body" class="details-body">
+        <div class="event-hero">
+          <span id="event-name-display" class="detail-name"></span>
+          <span id="event-countdown" class="event-countdown"></span>
+          <span id="event-date" class="event-date"></span>
+          <span id="event-age" class="event-age" hidden></span>
+        </div>
+
+        <div class="detail-field">
+          <span class="field-label">Repeat</span>
+          <span id="event-repeat" class="detail-value"></span>
+        </div>
+
+        <div class="detail-field">
+          <span class="field-label">Notes</span>
+          <span id="event-notes" class="detail-value detail-notes"></span>
+        </div>
+      </div>
+
+      <form id="event-form" class="details-body edit-form" hidden>
+        <label class="detail-field">
+          <span class="field-label">Title *</span>
+          <input id="event-name" class="input" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+
+        <div class="detail-field">
+          <span class="field-label">Date *</span>
+          <button id="event-date-btn" class="input date-btn" type="button" aria-haspopup="dialog">
+            <span id="event-date-btn-text">Pick a date</span>
+            <span class="date-btn-icon" aria-hidden="true">▾</span>
+          </button>
+          <input id="event-date-input" type="hidden" value="" />
+        </div>
+
+        <div class="detail-field">
+          <span class="field-label">Repeat</span>
+          <input id="event-repeat-select" type="hidden" value="y" />
+          <div id="event-repeat-group" class="segmented" role="group" aria-label="Repeat">
+            <button type="button" class="seg-btn active" data-repeat="y">Yearly</button>
+            <button type="button" class="seg-btn" data-repeat="m">Monthly</button>
+            <button type="button" class="seg-btn" data-repeat="w">Weekly</button>
+            <button type="button" class="seg-btn" data-repeat="d">Daily</button>
+            <button type="button" class="seg-btn" data-repeat="o">One-time</button>
+          </div>
+        </div>
+
+        <label class="detail-field">
+          <span class="field-label">Notes</span>
+          <textarea id="event-notes-input" class="input edit-textarea" rows="3" maxlength="1500" spellcheck="false"></textarea>
+        </label>
+
+        <div id="event-error" class="result error" hidden></div>
+
+        <div class="edit-actions">
+          <button id="event-cancel" class="button button-secondary" type="button">Cancel</button>
+          <button id="event-save" class="button" type="submit">Save</button>
+        </div>
+      </form>
+
+      <!-- Tap-only date picker: day grid, month grid, optional year -->
+      <div id="date-picker" class="date-picker" role="dialog" aria-modal="true" aria-label="Choose a date" hidden>
+        <div class="date-picker-panel">
+          <header class="dp-head">
+            <button id="dp-back" class="icon-btn" type="button" aria-label="Cancel">←</button>
+            <div class="dp-heading">
+              <span class="dp-heading-title">Choose date</span>
+              <span id="dp-preview" class="dp-preview"></span>
+            </div>
+            <button id="dp-ok" class="dp-ok" type="button">OK</button>
+          </header>
+
+          <div class="dp-body">
+            <section class="dp-pane">
+              <div class="dp-pane-head">
+                <span class="dp-pane-title">Day</span>
+                <button id="dp-today" class="dp-link" type="button">Today</button>
+              </div>
+              <div id="dp-days" class="dp-grid days"></div>
+            </section>
+
+            <section class="dp-pane">
+              <span class="dp-pane-title">Month</span>
+              <div id="dp-months" class="dp-grid months"></div>
+            </section>
+
+            <section class="dp-pane">
+              <div class="dp-pane-head">
+                <span class="dp-pane-title">Year <span class="dp-hint">optional</span></span>
+                <button id="dp-year-clear" class="dp-link" type="button">None</button>
+              </div>
+              <div id="dp-years" class="dp-years-strip" role="group" aria-label="Year"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <button id="edge-prev" class="edge-arrow edge-prev" type="button" aria-label="Back to vault" hidden>
+      <svg viewBox="0 0 20 28" aria-hidden="true"><path d="M15 2 L4 14 L15 26 Z" /></svg>
+    </button>
+    <button id="edge-next" class="edge-arrow edge-next" type="button" aria-label="Open events" hidden>
+      <svg viewBox="0 0 20 28" aria-hidden="true"><path d="M5 2 L16 14 L5 26 Z" /></svg>
+    </button>
 
   </main>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="crypto-core.js?v=13"></script>
-  <script src="app.js?v=16"></script>
+  <script src="events.js?v=1"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

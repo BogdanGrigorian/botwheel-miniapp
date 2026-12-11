@@ -15,8 +15,23 @@ The Telegram bot and tooling live in the private repository
 | `index.html` | Mini App UI (Telegram WebApp SDK + lock/main/details screens). |
 | `app.js` | UI logic + Telegram WebApp integration. |
 | `crypto-core.js` | Crypto core: Argon2id (WASM) / PBKDF2 → AES-256-GCM + gzip. |
+| `events.js` | Event tracker: separate `EVT1` database, recurrence, local cache. |
 | `vendor/argon2.umd.min.js` | Vendored Argon2 WASM (hash-wasm, MIT), loaded lazily. |
 | `style.css` | Styling. |
+
+## Event tracker
+
+Birthdays and other repeating events live in a **separate database file**
+(`EVT1:`), never in the passwords vault. The bot stores it as `events.txt`;
+the Mini App reads it from the cached copy, the clipboard or a pasted string,
+and sends small `EVU1:` updates back through the chat. The file is plain text
+(not encrypted) by design, so the Events screen works from the lock screen
+without the vault password.
+
+- Swipe left (or tap the right chevron) to open Events; swipe right to return.
+- Repeats: yearly (with age), monthly, weekly, daily, one-time.
+- Until the bot ships the events endpoint, paste the `EVT1:` file into the
+  Events screen and copy the `EVU1:` update into the chat manually.
 
 ## Crypto
 
