@@ -1172,6 +1172,10 @@ themeButtons.forEach((btn) => {
 // is hidden.
 cacheRefresh.addEventListener("click", () => {
   if (!canSendData()) return;
+  // Drop the cached container first: the bot is about to hand back a fresh
+  // copy, so a stale one must not be preferred on the next launch.
+  clearCache();
+  renderCacheBar();
   try {
     tg.sendData("/refresh");
   } catch (e) {
@@ -2067,15 +2071,20 @@ eventsPasteLoad.addEventListener("click", async () => {
 
 eventsCacheRefresh.addEventListener("click", () => {
   if (!canSendData()) return;
+  // Invalidate the stored events file before asking for a new one, so the
+  // stale copy never wins on the next launch.
+  window.EventsCore.clearCache();
+  eventsState.cache = null;
+  renderEventsCacheBar();
   try {
-    tg.sendData("/events");
+    tg.sendData("/refresh");
   } catch (e) {
-    showEventsError("This client refused the automatic send — send /events in the chat instead.");
+    showEventsError("This client refused the automatic send — send /refresh in the chat instead.");
     return;
   }
   setTimeout(() => {
     if (document.visibilityState === "visible") {
-      showEventsError("The client didn’t deliver the command — send /events in the chat instead.");
+      showEventsError("The client didn’t deliver the command — send /refresh in the chat instead.");
     }
   }, 1200);
 });
