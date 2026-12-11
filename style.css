@@ -1361,8 +1361,9 @@ body {
   margin-bottom: 0;
 }
 
-/* The single Load/Open button sits directly above the paste field. */
-.events-card .button + .field {
+/* The Load/Open button sits above the cache line and the paste field. */
+.events-card .button + .field,
+.events-card .cache-bar + .field {
   margin-top: 12px;
 }
 
