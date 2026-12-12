@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Botwheel Vault</title>
-  <link rel="stylesheet" href="style.css?v=21" />
+  <link rel="stylesheet" href="style.css?v=25" />
 </head>
 <body>
   <div class="backdrop" aria-hidden="true">
@@ -317,12 +317,16 @@
           <span id="event-name-display" class="detail-name"></span>
           <span id="event-countdown" class="event-countdown"></span>
           <span id="event-date" class="event-date"></span>
-          <span id="event-age" class="event-age" hidden></span>
         </div>
 
         <div class="detail-field">
           <span class="field-label">Repeat</span>
           <span id="event-repeat" class="detail-value"></span>
+        </div>
+
+        <div class="detail-field">
+          <span class="field-label">Reminders</span>
+          <span id="event-remind" class="detail-value"></span>
         </div>
 
         <div class="detail-field">
@@ -356,6 +360,17 @@
             <button type="button" class="seg-btn" data-repeat="d">Daily</button>
             <button type="button" class="seg-btn" data-repeat="o">One-time</button>
           </div>
+        </div>
+
+        <div class="detail-field">
+          <span class="field-label">Remind me</span>
+          <div id="event-remind-group" class="segmented" role="group" aria-label="Extra reminders">
+            <button type="button" class="seg-btn fixed active" data-days="0" aria-pressed="true" aria-disabled="true" disabled title="Always reminded on the day">On the day</button>
+            <button type="button" class="seg-btn" data-days="1" aria-pressed="false" title="1 day before">1 day</button>
+            <button type="button" class="seg-btn" data-days="3" aria-pressed="false" title="3 days before">3 days</button>
+            <button type="button" class="seg-btn" data-days="7" aria-pressed="false" title="7 days before">7 days</button>
+          </div>
+          <span id="event-remind-hint" class="field-hint">On the day</span>
         </div>
 
         <label class="detail-field">
@@ -399,8 +414,7 @@
 
             <section class="dp-pane">
               <div class="dp-pane-head">
-                <span class="dp-pane-title">Year <span class="dp-hint">optional</span></span>
-                <button id="dp-year-clear" class="dp-link" type="button">None</button>
+                <span class="dp-pane-title">Year</span>
               </div>
               <div id="dp-years" class="dp-years-strip" role="group" aria-label="Year"></div>
             </section>
@@ -420,7 +434,7 @@
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="crypto-core.js?v=13"></script>
-  <script src="events.js?v=1"></script>
-  <script src="app.js?v=19"></script>
+  <script src="events.js?v=5"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>

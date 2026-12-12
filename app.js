@@ -1217,8 +1217,8 @@ const eventBody = document.getElementById("event-body");
 const eventNameDisplay = document.getElementById("event-name-display");
 const eventCountdown = document.getElementById("event-countdown");
 const eventDateEl = document.getElementById("event-date");
-const eventAge = document.getElementById("event-age");
 const eventRepeat = document.getElementById("event-repeat");
+const eventRemind = document.getElementById("event-remind");
 const eventNotes = document.getElementById("event-notes");
 const eventDelete = document.getElementById("event-delete");
 const eventEdit = document.getElementById("event-edit");
@@ -1227,6 +1227,8 @@ const eventName = document.getElementById("event-name");
 const eventDateInput = document.getElementById("event-date-input");
 const eventRepeatSelect = document.getElementById("event-repeat-select");
 const eventRepeatGroup = document.getElementById("event-repeat-group");
+const eventRemindGroup = document.getElementById("event-remind-group");
+const eventRemindHint = document.getElementById("event-remind-hint");
 const eventNotesInput = document.getElementById("event-notes-input");
 const eventError = document.getElementById("event-error");
 const eventCancel = document.getElementById("event-cancel");
@@ -1241,7 +1243,6 @@ const dpPreview = document.getElementById("dp-preview");
 const dpBack = document.getElementById("dp-back");
 const dpOk = document.getElementById("dp-ok");
 const dpTodayBtn = document.getElementById("dp-today");
-const dpYearClear = document.getElementById("dp-year-clear");
 const dpYears = document.getElementById("dp-years");
 
 const edgePrev = document.getElementById("edge-prev");
@@ -1471,10 +1472,8 @@ function eventItem(it, q) {
   chip.textContent = window.EventsCore.countdownLabel(occ);
   li.appendChild(chip);
 
-  const age = window.EventsCore.ageAt(evt, occ);
   const subParts = [window.EventsCore.dateLabel(occ.date, evt.r === "o")];
-  if (age != null) subParts.push("turns " + age);
-  else if (evt.r !== "y") subParts.push(window.EventsCore.repeatLabel(evt.r));
+  if (evt.r !== "y") subParts.push(window.EventsCore.repeatLabel(evt.r));
 
   const sub = document.createElement("span");
   sub.className = "result-sub";
@@ -1517,17 +1516,14 @@ function openEvent(evt) {
 
 function renderEventBody(evt) {
   const occ = window.EventsCore.nextOccurrence(evt, new Date());
-  const age = window.EventsCore.ageAt(evt, occ);
 
   eventNameDisplay.textContent = evt.t;
   eventCountdown.textContent = window.EventsCore.countdownLabel(occ);
   eventCountdown.className = "event-countdown" +
     (occ.past ? " past" : occ.days === 0 ? " today" : occ.days <= 7 ? " soon" : "");
   eventDateEl.textContent = window.EventsCore.dateLabel(occ.date, evt.r === "o");
-  eventAge.hidden = age == null;
-  eventAge.textContent = age == null ? "" : "Turns " + age;
-  eventRepeat.textContent = window.EventsCore.repeatLabel(evt.r) +
-    (evt.r === "y" && !evt.d[0] ? " · year unknown" : "");
+  eventRepeat.textContent = window.EventsCore.repeatLabel(evt.r);
+  eventRemind.textContent = window.EventsCore.leadLabel(evt);
   eventNotes.textContent = evt.n || "—";
 }
 
@@ -1545,12 +1541,21 @@ function openEventEditor(evt) {
 
   eventName.value = evt ? evt.t : "";
   const today = new Date();
-  const y = evt ? evt.d[0] : today.getFullYear(); // 0 = year unknown
+  // A legacy record (year 0) opens at the current year, except a one-time
+  // event: it is tied to its year, so the GUI never invents one for it and
+  // the date has to be picked again before it can be saved.
+  const yearlessOneTime = !!evt && !evt.d[0] && evt.r === "o";
+  const y = evt && evt.d[0] ? evt.d[0] : today.getFullYear();
   const m = evt ? evt.d[1] : today.getMonth() + 1;
   const d = evt ? evt.d[2] : today.getDate();
-  eventDateInput.value = pad4(y) + "-" + pad2(m) + "-" + pad2(d);
+  eventDateInput.value = yearlessOneTime
+    ? ""
+    : pad4(y) + "-" + pad2(m) + "-" + pad2(d);
   eventRepeatSelect.value = evt ? evt.r : "y";
   updateEventRepeatUi();
+  // A new event starts with no extra advance reminders; an existing one keeps
+  // its own leads. The day itself is always reminded.
+  setEventReminderUi(evt ? evt.a : []);
   syncDateButton();
   eventNotesInput.value = evt ? evt.n : "";
 
@@ -1566,6 +1571,66 @@ function updateEventRepeatUi() {
   eventRepeatGroup.querySelectorAll(".seg-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.repeat === value);
   });
+}
+
+// --- Extra advance reminders: one line, "On the day" is always on ---
+function eventLeadButtons() {
+  return eventRemindGroup.querySelectorAll(".seg-btn");
+}
+
+function readEventReminders() {
+  const out = [];
+  eventLeadButtons().forEach((btn) => {
+    const days = Number(btn.dataset.days);
+    if (days > 0 && btn.classList.contains("active")) out.push(days);
+  });
+  return out.sort((a, b) => a - b);
+}
+
+function updateEventReminderHint() {
+  eventRemindHint.textContent = window.EventsCore.leadLabel({ a: readEventReminders() });
+}
+
+// The preset leads; anything else stored in "a" gets its own chip below.
+const EVENT_BASE_LEADS = [1, 3, 7];
+
+/**
+ * Render the preset chips plus one removable chip per stored lead outside the
+ * preset set, so a value like 5 (valid 1..60, e.g. written by an older client)
+ * is shown instead of being silently dropped on the next save. The chips are
+ * rebuilt per event, and "On the day" stays fixed.
+ */
+function buildEventLeadChips(leads) {
+  eventRemindGroup.querySelectorAll(".seg-btn.extra").forEach((btn) => btn.remove());
+  const extras = (leads || []).map(Number)
+    .filter((days) => days > 0 && EVENT_BASE_LEADS.indexOf(days) === -1)
+    .sort((a, b) => a - b);
+  extras.forEach((days) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "seg-btn extra";
+    btn.dataset.days = String(days);
+    btn.textContent = days === 1 ? "1 day" : days + " days";
+    btn.title = days + " days before";
+    btn.setAttribute("aria-pressed", "false");
+    eventRemindGroup.appendChild(btn);
+  });
+}
+
+function setEventReminderUi(leads) {
+  buildEventLeadChips(leads);
+  const chosen = (leads || []).map(Number);
+  eventLeadButtons().forEach((btn) => {
+    const days = Number(btn.dataset.days);
+    if (days === 0) {
+      // The event's own day is always reminded; this chip only shows the fact.
+      btn.classList.add("active");
+      return;
+    }
+    btn.classList.toggle("active", chosen.indexOf(days) !== -1);
+    btn.setAttribute("aria-pressed", btn.classList.contains("active") ? "true" : "false");
+  });
+  updateEventReminderHint();
 }
 
 // --- Tap-only date picker: day grid, month grid, scrollable year strip ---
@@ -1618,11 +1683,17 @@ function syncDateButton() {
 }
 
 function dpOpen() {
+  // There is no "unknown year" mode: the year is always set, defaulting to the
+  // current one. Repeating events only use it as an anchor for the date.
   const value = dpReadValue();
   dpState.hasYear = value.hasYear;
   dpState.y = value.y;
   dpState.m = value.m;
   dpState.d = Math.min(value.d, dpDaysInMonth(value.hasYear ? value.y : DP_LEAP_ANCHOR, value.m));
+  if (!dpState.hasYear) {
+    dpState.hasYear = true;
+    dpState.y = new Date().getFullYear();
+  }
   datePicker.hidden = false;
   dpRender(true);
 }
@@ -1704,11 +1775,11 @@ function dpRender(scrollYears) {
   }
 }
 
-/** Apply a year (0 = unknown) and clamp the day to the month's length. */
+/** Apply the tapped year and clamp the day to the month's length. */
 function dpSetYear(year) {
-  dpState.hasYear = year > 0;
-  if (year > 0) dpState.y = year;
-  dpState.d = Math.min(dpState.d, dpDaysInMonth(dpDayAnchor(), dpState.m));
+  dpState.hasYear = true;
+  dpState.y = year;
+  dpState.d = Math.min(dpState.d, dpDaysInMonth(dpState.y, dpState.m));
   dpRender();
 }
 
@@ -1764,22 +1835,30 @@ async function saveEventEditor(e) {
     return;
   }
 
+  // Repeat mode and year are both required: the picker always yields a year,
+  // and a one-time event is never saved without one.
+  const r = eventRepeatSelect.value || "y";
   const parts = String(eventDateInput.value || "").split("-");
   const y = parseInt(parts[0], 10);
   const m = parseInt(parts[1], 10);
   const d = parseInt(parts[2], 10);
   if (!m || !d) {
-    showEventError("Pick a date.");
+    showEventError(r === "o"
+      ? "Pick a date \u2014 a one-time event needs its year."
+      : "Pick a date.");
     return;
   }
-
-  const r = eventRepeatSelect.value;
+  if (!(y > 0)) {
+    showEventError("Pick a year.");
+    return;
+  }
   const evt = {
     i: eventsState.editingId || window.EventsCore.newId(),
     t: t,
-    d: [isNaN(y) ? 0 : y, m, d],
+    d: [y, m, d],
     r: r,
     n: eventNotesInput.value.slice(0, window.EventsCore.MAX_NOTES),
+    a: readEventReminders(),
   };
 
   const isEdit = eventsState.editingId != null;
@@ -1982,6 +2061,13 @@ eventRepeatGroup.addEventListener("click", (e) => {
   eventRepeatSelect.value = btn.dataset.repeat;
   updateEventRepeatUi();
 });
+eventRemindGroup.addEventListener("click", (e) => {
+  const btn = e.target.closest(".seg-btn");
+  if (!btn || btn.classList.contains("fixed")) return;
+  btn.classList.toggle("active");
+  btn.setAttribute("aria-pressed", btn.classList.contains("active") ? "true" : "false");
+  updateEventReminderHint();
+});
 
 eventDateBtn.addEventListener("click", dpOpen);
 
@@ -2008,10 +2094,6 @@ dpYears.addEventListener("click", (e) => {
   dpScrollYearTo(year, true); // bring the tapped year out of the faded edge
 });
 
-dpYearClear.addEventListener("click", () => {
-  dpSetYear(0);
-});
-
 dpTodayBtn.addEventListener("click", () => {
   const now = new Date();
   dpState.y = now.getFullYear();
@@ -2027,6 +2109,7 @@ dpOk.addEventListener("click", () => {
   eventDateInput.value = pad4(dpState.hasYear ? dpState.y : 0) +
     "-" + pad2(dpState.m) + "-" + pad2(dpState.d);
   syncDateButton();
+  showEventError(""); // the "pick a date" complaint is answered
   dpClose();
 });
 

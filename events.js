@@ -6,15 +6,19 @@
  * is NOT encrypted.
  *
  * Formats:
- *   Event entry:   {"i":"<16hex>","t":…,"d":[y,m,d],"r":…,"n":…}
+ *   Event entry:   {"i":"<16hex>","t":…,"d":[y,m,d],"r":…,"n":…,"a":[3]}
  *   Events file:   "EVT1:<base64url(gzip({"v":1,"e":[<entry>,…]}))>.<8hex>"
  *   Update:        "EVU1:<baseRevision>" + "add:<id>:<base64url(entry)>" / "del:<id>" + "note: …"
  *
  *   i  event id (16 lowercase hex)
  *   t  title
- *   d  [year, month(1-12), day] — year 0 means "unknown" (no age)
+ *   d  [year, month(1-12), day] — the year is always set (the current one by
+ *      default); a legacy entry may carry 0, which the UI fills on edit
  *   r  repeat: y (yearly) | m (monthly) | w (weekly) | d (daily) | o (one-time)
  *   n  notes
+ *   a  EXTRA advance reminder leads in days before the event (1-60, sorted,
+ *      unique), for any repeat mode. The event's own day is always reminded, so
+ *      0 is never stored; an absent or empty array means "no advance reminder".
  *
  *   Revision = sha256( sorted entry-JSON lines, each followed by \n )[:8],
  *   mirroring the VLT3 content revision so the bot can stamp "?e=".
@@ -30,6 +34,7 @@
   var UPDATE_PREFIX = 'EVU1:';
   var DB_VERSION = 1;
   var MAX_NOTES = 1500;
+  var MAX_LEAD = 60; // the furthest a reminder may lead the event (days)
   var ID_RE = /^[0-9a-f]{16}$/;
   var REPEATS = ['y', 'm', 'w', 'd', 'o'];
   var REPEAT_LABELS = { y: 'Yearly', m: 'Monthly', w: 'Weekly', d: 'Daily', o: 'One-time' };
@@ -94,11 +99,37 @@
   // Event model + canonical JSON
   // -------------------------------------------------------------------------
 
+  /**
+   * Extra advance reminder leads of an event: whole days before it (1-60),
+   * sorted and deduped. The event's own day is always reminded and is not part
+   * of this list, so absent/[] leaves the defaults untouched.
+   */
+  function leadsOf(ev) {
+    var raw = ev && Array.isArray(ev.a) ? ev.a : [];
+    var seen = [];
+    var out = [];
+    for (var k = 0; k < raw.length; k++) {
+      var v = Number(raw[k]);
+      if (!isFinite(v) || Math.floor(v) !== v || v < 1 || v > MAX_LEAD) continue;
+      if (seen.indexOf(v) === -1) {
+        seen.push(v);
+        out.push(v);
+      }
+    }
+    out.sort(function (x, y) { return x - y; });
+    return out;
+  }
+
   function eventFields(ev) {
+    var leads = leadsOf(ev);
+    // Omitted when there is no advance reminder, which keeps the entry (and the
+    // revision) of events without one exactly as it always was.
+    var leadsField = leads.length ? ',"a":[' + leads.join(',') + ']' : '';
     return '"t":' + jsonString(ev.t)
       + ',"d":[' + toInt(ev.d[0]) + ',' + toInt(ev.d[1]) + ',' + toInt(ev.d[2]) + ']'
       + ',"r":' + jsonString(ev.r)
-      + ',"n":' + jsonString(ev.n);
+      + ',"n":' + jsonString(ev.n)
+      + leadsField;
   }
 
   function eventJson(ev) {
@@ -132,7 +163,7 @@
     var r = String(raw.r || 'y');
     if (REPEATS.indexOf(r) === -1) throw new Error('invalid repeat');
     var n = String(raw.n == null ? '' : raw.n);
-    return { i: i, t: t, d: [y, m, day], r: r, n: n };
+    return { i: i, t: t, d: [y, m, day], r: r, n: n, a: leadsOf(raw) };
   }
 
   async function revisionOf(events) {
@@ -319,7 +350,7 @@
     return { date: new Date(y, ev.d[1] - 1, day), days: num - todayNum, past: false };
   }
 
-  /** Age the person turns on `occ` (yearly events with a known birth year). */
+  /** Age the person turns on `occ` — unused, kept for the bot's next version. */
   function ageAt(ev, occ) {
     if (ev.r !== 'y' || !ev.d[0]) return null;
     var age = occ.date.getFullYear() - ev.d[0];
@@ -348,6 +379,16 @@
 
   function repeatLabel(r) {
     return REPEAT_LABELS[r] || 'Yearly';
+  }
+
+  /** "On the day · 3 days before" — the reminder summary of an event. */
+  function leadLabel(ev) {
+    var leads = leadsOf(ev);
+    var parts = ['On the day'];
+    for (var k = 0; k < leads.length; k++) {
+      parts.push(leads[k] + (leads[k] === 1 ? ' day before' : ' days before'));
+    }
+    return parts.join(' · ');
   }
 
   /** Upcoming first (soonest), finished one-time events last. */
@@ -457,9 +498,11 @@
     PREFIX: PREFIX,
     UPDATE_PREFIX: UPDATE_PREFIX,
     MAX_NOTES: MAX_NOTES,
+    MAX_LEAD: MAX_LEAD,
     newId: newId,
     eventJson: eventJson,
     entryJson: entryJson,
+    leadsOf: leadsOf,
     revisionOf: revisionOf,
     buildContainer: buildContainer,
     parseContainer: parseContainer,
@@ -471,6 +514,7 @@
     countdownLabel: countdownLabel,
     dateLabel: dateLabel,
     repeatLabel: repeatLabel,
+    leadLabel: leadLabel,
     sortEvents: sortEvents,
     readUrlStamp: readUrlStamp,
     markCurrent: markCurrent,
