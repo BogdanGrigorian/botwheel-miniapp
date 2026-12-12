@@ -13,9 +13,14 @@ The Telegram bot and tooling live in the private repository
 | File | Purpose |
 |---|---|
 | `index.html` | Mini App UI (Telegram WebApp SDK + lock/main/details screens). |
-| `app.js` | UI logic + Telegram WebApp integration. |
+| `app.js` | Bootstrap: build version, Telegram setup, start the screens. |
+| `core.js` | Platform layer (`AppCore`): Telegram send/copy/confirm, save panel, pending queue, formatting helpers. |
+| `shell.js` | App chrome (`AppShell`): which screen is visible, edge arrows, swipe, BackButton, theme. |
+| `vault.js` | Vault UI (`Vault`): lock screen, list, details, editor, local cache. |
+| `events-ui.js` | Events UI (`EventsUI`): list, event details, editor, reminders, events cache. |
+| `date-picker.js` | Tap-only date picker (`DatePicker`) used by the event editor. |
 | `crypto-core.js` | Crypto core: Argon2id (WASM) / PBKDF2 → AES-256-GCM + gzip. |
-| `events.js` | Event tracker: separate `EVT1` database, recurrence, local cache. |
+| `events.js` | Event tracker data layer (`EventsCore`): separate `EVT1` database, recurrence, local cache. |
 | `vendor/argon2.umd.min.js` | Vendored Argon2 WASM (hash-wasm, MIT), loaded lazily. |
 | `style.css` | Styling. |
 
@@ -58,8 +63,9 @@ Outside Telegram the WebApp SDK is absent, so the app falls back to manual
 
 ## Cache busting
 
-GitHub Pages caches aggressively. Bump the `?v=` query on `style.css`,
-`crypto-core.js` and `app.js` in `index.html` on every deploy that changes them.
+GitHub Pages caches aggressively. Bump the `?v=` query on every file in
+`index.html` whose content changed (`style.css`, `crypto-core.js`, `events.js`,
+`core.js`, `shell.js`, `vault.js`, `events-ui.js`, `date-picker.js`, `app.js`).
 
 ## License
 
