@@ -98,6 +98,33 @@
     }
   }
 
+  // --- Per-user storage namespace -----------------------------------------
+  // localStorage is per-origin, and one browser profile can be shared by
+  // several Telegram accounts (e.g. Telegram Web). Prefix every cached blob
+  // and pending queue with the Telegram user id so accounts never see or
+  // apply each other's data. "anon" is the fallback outside Telegram.
+
+  function storageKey(name) {
+    const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    const id = user && user.id != null ? String(user.id) : "anon";
+    return "botwheel-" + id + "-" + name;
+  }
+
+  // Remove the old un-namespaced keys of earlier builds (the events blob was
+  // plaintext, so leaving it behind would leak it to the next account).
+  const LEGACY_STORAGE_KEYS = [
+    "botwheel-vault-blob", "botwheel-vault-checksum", "botwheel-vault-version",
+    "botwheel-vault-bot-timestamp", "botwheel-vault-saved-at", "botwheel-vault-pending",
+    "botwheel-events-blob", "botwheel-events-revision", "botwheel-events-stamp",
+    "botwheel-events-saved-at", "botwheel-events-pending",
+  ];
+
+  function cleanupLegacyStorage() {
+    LEGACY_STORAGE_KEYS.forEach((k) => {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+  }
+
   /** Ask the user to confirm; prefer Telegram's native dialog when available. */
   function confirmDialog(message) {
     return new Promise((resolve) => {
@@ -142,18 +169,18 @@
   // pushed automatically the next time the app is opened that way. The vault
   // queue goes first; the events queue (separate database) is tried next.
 
-  const PENDING_KEY = "botwheel-vault-pending";
+  const PENDING_KEY = "vault-pending";
 
   function readPending() {
-    try { return localStorage.getItem(PENDING_KEY) || ""; } catch (e) { return ""; }
+    try { return localStorage.getItem(storageKey(PENDING_KEY)) || ""; } catch (e) { return ""; }
   }
 
   function setPending(payload) {
-    try { localStorage.setItem(PENDING_KEY, payload); } catch (e) {}
+    try { localStorage.setItem(storageKey(PENDING_KEY), payload); } catch (e) {}
   }
 
   function clearPending() {
-    try { localStorage.removeItem(PENDING_KEY); } catch (e) {}
+    try { localStorage.removeItem(storageKey(PENDING_KEY)); } catch (e) {}
   }
 
   // "vault" (VUP1, encrypted credentials) or "events" (EVU1, separate database).
@@ -310,5 +337,7 @@
     flushPending,
     showSavePanel,
     wireSavePanel,
+    storageKey,
+    cleanupLegacyStorage,
   };
 })();

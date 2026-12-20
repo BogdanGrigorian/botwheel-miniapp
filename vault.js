@@ -12,7 +12,7 @@
 
   const {
     tg, MAX_PAYLOAD, escapeHtml, highlight, truncate, firstLetter,
-    fmtStamp, canSendData, sendToBot, confirmDialog, copyText, showSavePanel,
+    fmtStamp, canSendData, sendToBot, confirmDialog, copyText, showSavePanel, storageKey,
   } = window.AppCore;
   const { updateArrows } = window.AppShell;
 
@@ -96,12 +96,15 @@
   // The comparison key is the container's 8-hex revision (it is content-based and
   // survives bot restarts, unlike a wall-clock timestamp); the timestamp is still
   // stored and shown to the user.
+  //
+  // Keys are namespaced per Telegram user id (storageKey), so two accounts in
+  // the same browser profile never share a cached vault.
   const CACHE_KEYS = {
-    blob: "botwheel-vault-blob",
-    c: "botwheel-vault-checksum",
-    v: "botwheel-vault-version",
-    t: "botwheel-vault-bot-timestamp",
-    savedAt: "botwheel-vault-saved-at",
+    blob: storageKey("vault-blob"),
+    c: storageKey("vault-checksum"),
+    v: storageKey("vault-version"),
+    t: storageKey("vault-bot-timestamp"),
+    savedAt: storageKey("vault-saved-at"),
   };
 
   let serverRevision = { c: "", v: "", t: "" }; // from the URL the app was opened with

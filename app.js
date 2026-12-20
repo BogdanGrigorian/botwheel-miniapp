@@ -45,6 +45,7 @@ const APP_VERSION = (function () {
   }
 
   // --- Start ---------------------------------------------------------------
+  window.AppCore.cleanupLegacyStorage();
   window.AppCore.wireSavePanel();
   window.Vault.initCache();
   window.AppCore.flushPending();

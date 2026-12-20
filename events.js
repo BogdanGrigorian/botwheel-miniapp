@@ -40,12 +40,22 @@
   var REPEAT_LABELS = { y: 'Yearly', m: 'Monthly', w: 'Weekly', d: 'Daily', o: 'One-time' };
 
   var CACHE = {
-    blob: 'botwheel-events-blob',
-    rev: 'botwheel-events-revision',
-    stamp: 'botwheel-events-stamp',
-    savedAt: 'botwheel-events-saved-at',
+    blob: 'events-blob',
+    rev: 'events-revision',
+    stamp: 'events-stamp',
+    savedAt: 'events-saved-at',
   };
-  var PENDING_KEY = 'botwheel-events-pending';
+  var PENDING_KEY = 'events-pending';
+
+  // localStorage keys are namespaced per Telegram user. AppCore (core.js) is
+  // loaded after this file, so resolve the key at call time; the fallback
+  // builds the same "botwheel-<uid>-<name>" key core.js uses.
+  function storageKey(name) {
+    if (global.AppCore && global.AppCore.storageKey) return global.AppCore.storageKey(name);
+    var webApp = global.Telegram && global.Telegram.WebApp;
+    var user = webApp && webApp.initDataUnsafe && webApp.initDataUnsafe.user;
+    return 'botwheel-' + (user && user.id != null ? String(user.id) : 'anon') + '-' + name;
+  }
 
   var encoder = new TextEncoder();
   var decoder = new TextDecoder();
@@ -410,13 +420,13 @@
 
   function readCache() {
     try {
-      var blob = localStorage.getItem(CACHE.blob);
+      var blob = localStorage.getItem(storageKey(CACHE.blob));
       if (!blob) return null;
       return {
         blob: blob,
-        revision: localStorage.getItem(CACHE.rev) || checksumOf(blob),
-        stamp: localStorage.getItem(CACHE.stamp) || '',
-        savedAt: Number(localStorage.getItem(CACHE.savedAt) || 0),
+        revision: localStorage.getItem(storageKey(CACHE.rev)) || checksumOf(blob),
+        stamp: localStorage.getItem(storageKey(CACHE.stamp)) || '',
+        savedAt: Number(localStorage.getItem(storageKey(CACHE.savedAt)) || 0),
       };
     } catch (e) {
       return null;
@@ -426,10 +436,10 @@
   function writeCache(blobText, revision) {
     try {
       var rev = revision || checksumOf(blobText);
-      localStorage.setItem(CACHE.blob, blobText);
-      localStorage.setItem(CACHE.rev, rev);
-      localStorage.setItem(CACHE.stamp, urlStamp.e && urlStamp.e === rev ? (urlStamp.et || '') : '');
-      localStorage.setItem(CACHE.savedAt, String(Date.now()));
+      localStorage.setItem(storageKey(CACHE.blob), blobText);
+      localStorage.setItem(storageKey(CACHE.rev), rev);
+      localStorage.setItem(storageKey(CACHE.stamp), urlStamp.e && urlStamp.e === rev ? (urlStamp.et || '') : '');
+      localStorage.setItem(storageKey(CACHE.savedAt), String(Date.now()));
     } catch (e) {
       // storage unavailable — caching is best-effort
     }
@@ -438,7 +448,7 @@
   function clearCache() {
     try {
       Object.keys(CACHE).forEach(function (k) {
-        localStorage.removeItem(CACHE[k]);
+        localStorage.removeItem(storageKey(CACHE[k]));
       });
     } catch (e) {}
   }
@@ -481,15 +491,15 @@
   }
 
   function readPending() {
-    try { return localStorage.getItem(PENDING_KEY) || ''; } catch (e) { return ''; }
+    try { return localStorage.getItem(storageKey(PENDING_KEY)) || ''; } catch (e) { return ''; }
   }
 
   function setPending(payload) {
-    try { localStorage.setItem(PENDING_KEY, payload); } catch (e) {}
+    try { localStorage.setItem(storageKey(PENDING_KEY), payload); } catch (e) {}
   }
 
   function clearPending() {
-    try { localStorage.removeItem(PENDING_KEY); } catch (e) {}
+    try { localStorage.removeItem(storageKey(PENDING_KEY)); } catch (e) {}
   }
 
   // -------------------------------------------------------------------------
